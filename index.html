@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Canteen</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    body { background: #f4f7fb; color: #222; }
+    header {
+      background: linear-gradient(135deg, #0f766e, #2563eb);
+      color: white;
+      padding: 20px;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .container { max-width: 1200px; margin: auto; padding: 20px; }
+    .search-bar {
+      display: flex; gap: 10px; margin: 20px 0;
+    }
+    .search-bar input {
+      flex: 1; padding: 12px; border: 1px solid #ccc; border-radius: 10px;
+      outline: none;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: white; border-radius: 16px; padding: 16px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+    }
+    .card h3 { margin-bottom: 8px; }
+    .price { color: #0f766e; font-weight: bold; margin: 8px 0; }
+    .badge {
+      display: inline-block; background: #e0f2fe; color: #0369a1;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; margin-bottom: 10px;
+    }
+    button {
+      border: none; border-radius: 10px; padding: 10px 14px;
+      cursor: pointer; font-weight: bold;
+    }
+    .btn-add { background: #2563eb; color: white; width: 100%; }
+    .btn-add:hover { background: #1d4ed8; }
+    .layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .panel {
+      background: white; border-radius: 16px; padding: 18px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+    }
+    .cart-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid #eee; gap: 10px;
+    }
+    .cart-item:last-child { border-bottom: none; }
+    .qty-controls { display: flex; gap: 8px; align-items: center; }
+    .qty-controls button { background: #e5e7eb; }
+    .danger { background: #ef4444; color: white; }
+    .danger:hover { background: #dc2626; }
+    .summary {
+      margin-top: 16px; padding-top: 12px; border-top: 1px solid #eee;
+    }
+    .checkout {
+      background: #10b981; color: white; width: 100%; margin-top: 12px;
+    }
+    .checkout:hover { background: #059669; }
+    .msg {
+      margin-top: 12px; padding: 12px; border-radius: 10px;
+      background: #ecfeff; color: #0f766e; display: none;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Smart Canteen</h1>
+    <p>Order food quickly with a simple online canteen system</p>
+  </header>
+
+  <div class="container">
+    <div class="search-bar">
+      <input type="text" id="search" placeholder="Search items like dosa, tea, biryani..." oninput="renderMenu()" />
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Menu</h2>
+        <br />
+        <div class="grid" id="menu"></div>
+      </section>
+
+      <aside class="panel">
+        <h2>Your Cart</h2>
+        <div id="cart"></div>
+
+        <div class="summary">
+          <p><strong>Total Items:</strong> <span id="totalItems">0</span></p>
+          <p><strong>Total Amount:</strong> ₹<span id="totalAmount">0</span></p>
+          <button class="checkout" onclick="placeOrder()">Place Order</button>
+          <div class="msg" id="message"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const items = [
+      { id: 1, name: "Veg Meals", category: "Lunch", price: 70 },
+      { id: 2, name: "Chicken Biryani", category: "Lunch", price: 120 },
+      { id: 3, name: "Masala Dosa", category: "Breakfast", price: 50 },
+      { id: 4, name: "Pongal", category: "Breakfast", price: 35 },
+      { id: 5, name: "Tea", category: "Beverage", price: 15 },
+      { id: 6, name: "Coffee", category: "Beverage", price: 20 },
+      { id: 7, name: "Parotta", category: "Dinner", price: 30 },
+      { id: 8, name: "Fried Rice", category: "Dinner", price: 80 }
+    ];
+
+    let cart = [];
+
+    function renderMenu() {
+      const query = document.getElementById("search").value.toLowerCase();
+      const menu = document.getElementById("menu");
+      menu.innerHTML = "";
+
+      items
+        .filter(item => item.name.toLowerCase().includes(query) || item.category.toLowerCase().includes(query))
+        .forEach(item => {
+          menu.innerHTML += `
+            <div class="card">
+              <span class="badge">${item.category}</span>
+              <h3>${item.name}</h3>
+              <p class="price">₹${item.price}</p>
+              <button class="btn-add" onclick="addToCart(${item.id})">Add to Cart</button>
+            </div>
+          `;
+        });
+    }
+
+    function addToCart(id) {
+      const item = items.find(i => i.id === id);
+      const existing = cart.find(i => i.id === id);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ ...item, qty: 1 });
+      }
+      renderCart();
+    }
+
+    function increaseQty(id) {
+      const item = cart.find(i => i.id === id);
+      item.qty += 1;
+      renderCart();
+    }
+
+    function decreaseQty(id) {
+      const item = cart.find(i => i.id === id);
+      if (item.qty > 1) {
+        item.qty -= 1;
+      } else {
+        cart = cart.filter(i => i.id !== id);
+      }
+      renderCart();
+    }
+
+    function removeItem(id) {
+      cart = cart.filter(i => i.id !== id);
+      renderCart();
+    }
+
+    function renderCart() {
+      const cartEl = document.getElementById("cart");
+      cartEl.innerHTML = "";
+
+      if (cart.length === 0) {
+        cartEl.innerHTML = "<p>Your cart is empty.</p>";
+      } else {
+        cart.forEach(item => {
+          cartEl.innerHTML += `
+            <div class="cart-item">
+              <div>
+                <strong>${item.name}</strong><br />
+                ₹${item.price} x ${item.qty}
+              </div>
+              <div class="qty-controls">
+                <button onclick="decreaseQty(${item.id})">-</button>
+                <button onclick="increaseQty(${item.id})">+</button>
+                <button class="danger" onclick="removeItem(${item.id})">x</button>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
+      const totalAmount = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+
+      document.getElementById("totalItems").innerText = totalItems;
+      document.getElementById("totalAmount").innerText = totalAmount;
+    }
+
+    function placeOrder() {
+      const msg = document.getElementById("message");
+      if (cart.length === 0) {
+        msg.style.display = "block";
+        msg.style.background = "#fee2e2";
+        msg.style.color = "#b91c1c";
+        msg.innerText = "Cart is empty. Please add items first.";
+        return;
+      }
+
+      msg.style.display = "block";
+      msg.style.background = "#dcfce7";
+      msg.style.color = "#166534";
+      msg.innerText = `Order placed successfully! Total: ₹${cart.reduce((sum, item) => sum + item.price * item.qty, 0)}`;
+      cart = [];
+      renderCart();
+    }
+
+    renderMenu();
+    renderCart();
+  </script>
+</body>
+</html>
